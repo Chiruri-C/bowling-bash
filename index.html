@@ -1,0 +1,2203 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ボーリングバッシュ - 15秒で敵を集めて一撃粉砕！</title>
+  <meta name="description" content="制限時間15秒以内に敵の大群をかき集め、必殺技「ボーリングバッシュ」で一撃粉砕する爽快2Dアクションゲーム！">
+
+  <!-- OGP / SNSシェア用メタタグ -->
+  <meta property="og:title" content="ボーリングバッシュ - 15秒で敵を集めて一撃粉砕！">
+  <meta property="og:description" content="制限時間15秒以内に敵の大群をかき集め、必殺技「ボーリングバッシュ」で一撃粉砕！Sランク（5,000点以上）を目指せ！">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ボーリングバッシュ">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="ボーリングバッシュ - 15秒で敵を集めて一撃粉砕！">
+  <meta name="twitter:description" content="制限時間15秒以内に敵の大群をかき集め、必殺技「ボーリングバッシュ」で一撃粉砕！Sランクを目指せ！">
+  <!--
+    【サムネイル画像（ogp.png等）を追加する場合の設定例】
+    リポジトリに ogp.png（推奨サイズ: 1200x630px）をアップロードした上で、
+    上の twitter:card を "summary_large_image" に変更し、以下の2行のコメントを外してください。
+    <meta property="og:image" content="https://あなたのユーザー名.github.io/リポジトリ名/ogp.png">
+    <meta name="twitter:card" content="summary_large_image">
+  -->
+  <style>
+    /* =========================================
+       ベーススタイル & リセット
+       ========================================= */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #121820;
+      font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', 'Yu Gothic', sans-serif;
+      color: #ffffff;
+      touch-action: none; /* モバイルでのスクロール・ズーム防止 */
+    }
+
+    /* ゲームキャンバス */
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    /* =========================================
+       HUD (上部ステータスバー)
+       ========================================= */
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-left, .hud-right {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hud-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ステータスカード */
+    .hud-box {
+      background: rgba(15, 23, 36, 0.78);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      padding: 6px 12px;
+      backdrop-filter: blur(4px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    /* タイマー */
+    #timerBox {
+      min-width: 116px;
+      text-align: center;
+      border-color: rgba(255, 215, 0, 0.5);
+      transition: transform 0.1s, border-color 0.2s, background-color 0.2s;
+    }
+
+    #timerLabel {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: #cbd5e1;
+      font-weight: bold;
+    }
+
+    #timerValue {
+      font-size: 28px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+      color: #fde047;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    /* 残り3秒警告アニメーション */
+    #timerBox.warning {
+      border-color: #ef4444;
+      background: rgba(127, 29, 29, 0.85);
+      animation: pulseWarning 0.45s infinite alternate;
+    }
+
+    #timerBox.warning #timerValue {
+      color: #fca5a5;
+    }
+
+    @keyframes pulseWarning {
+      0% { transform: scale(1); }
+      100% { transform: scale(1.09); }
+    }
+
+    /* HPバー */
+    .hp-container {
+      width: 150px;
+    }
+
+    .hp-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: bold;
+      margin-bottom: 4px;
+      color: #e2e8f0;
+    }
+
+    .hp-bar-bg {
+      width: 100%;
+      height: 12px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    #hpBarFill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #22c55e, #4ade80);
+      border-radius: 999px;
+      transition: width 0.12s ease-out, background 0.2s;
+    }
+
+    /* トレイン数 & ベストスコア */
+    .stat-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .stat-label {
+      color: #94a3b8;
+      font-size: 11px;
+    }
+
+    #trainCount {
+      color: #fb923c;
+      font-size: 18px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #bestScoreHud {
+      color: #38bdf8;
+      font-size: 15px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ミュートボタン */
+    #muteBtn {
+      pointer-events: auto;
+      background: rgba(15, 23, 36, 0.8);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.1s, background 0.15s;
+    }
+
+    #muteBtn:hover {
+      background: rgba(30, 41, 59, 0.95);
+    }
+
+    #muteBtn:active {
+      transform: scale(0.94);
+    }
+
+    /* =========================================
+       必殺技ボタン (右下)
+       ========================================= */
+    #bashBtnContainer {
+      position: fixed;
+      right: 20px;
+      bottom: 24px;
+      z-index: 15;
+      pointer-events: auto;
+    }
+
+    #bashBtn {
+      position: relative;
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      border: 4px solid #fef08a;
+      background: radial-gradient(circle at 35% 30%, #f97316, #dc2626 65%, #7f1d1d 100%);
+      color: #ffffff;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow:
+        0 8px 24px rgba(220, 38, 38, 0.65),
+        0 0 0 4px rgba(254, 240, 138, 0.25),
+        inset 0 4px 10px rgba(255, 255, 255, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      line-height: 1.15;
+      transition: transform 0.08s, box-shadow 0.15s, filter 0.15s;
+      animation: bashIdlePulse 1.8s infinite ease-in-out;
+    }
+
+    #bashBtn .bash-icon {
+      font-size: 28px;
+      margin-bottom: 2px;
+      filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6));
+    }
+
+    #bashBtn .bash-title {
+      font-size: 14px;
+      letter-spacing: -0.02em;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
+    }
+
+    #bashBtn .bash-sub {
+      font-size: 10px;
+      color: #fef08a;
+      margin-top: 2px;
+      opacity: 0.92;
+    }
+
+    #bashBtn:hover {
+      filter: brightness(1.1);
+      transform: scale(1.05);
+    }
+
+    #bashBtn:active {
+      transform: scale(0.92);
+      box-shadow: 0 2px 10px rgba(220, 38, 38, 0.8);
+    }
+
+    #bashBtn.disabled {
+      opacity: 0.4;
+      pointer-events: none;
+      animation: none;
+      filter: grayscale(0.7);
+    }
+
+    @keyframes bashIdlePulse {
+      0%, 100% { box-shadow: 0 8px 24px rgba(220, 38, 38, 0.6), 0 0 0 4px rgba(254, 240, 138, 0.2); }
+      50% { box-shadow: 0 8px 32px rgba(249, 115, 22, 0.9), 0 0 0 10px rgba(254, 240, 138, 0.35); }
+    }
+
+    /* =========================================
+       オーバーレイ画面 (スタート & リザルト)
+       ========================================= */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 13, 22, 0.78);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: linear-gradient(160deg, #1e293b 0%, #0f172a 100%);
+      border: 3px solid #f59e0b;
+      border-radius: 22px;
+      padding: 26px 22px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), 0 0 30px rgba(245, 158, 11, 0.25);
+    }
+
+    .game-title {
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      background: linear-gradient(180deg, #fef08a 0%, #f97316 55%, #ef4444 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.8));
+      margin-bottom: 6px;
+    }
+
+    .game-subtitle {
+      font-size: 12px;
+      color: #94a3b8;
+      letter-spacing: 0.14em;
+      margin-bottom: 18px;
+      font-weight: bold;
+    }
+
+    .rules-box {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 14px 16px;
+      text-align: left;
+      margin-bottom: 20px;
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: #e2e8f0;
+    }
+
+    .rules-box p {
+      margin-bottom: 6px;
+    }
+
+    .rules-box p:last-child {
+      margin-bottom: 0;
+    }
+
+    .highlight-yellow { color: #fde047; font-weight: bold; }
+    .highlight-red { color: #fb7185; font-weight: bold; }
+    .highlight-orange { color: #fb923c; font-weight: bold; }
+
+    .controls-hint {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+
+    /* アクションボタン */
+    .btn-primary {
+      width: 100%;
+      padding: 15px 20px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #fbbf24 0%, #ea580c 100%);
+      color: #ffffff;
+      font-size: 19px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #9a3412, 0 10px 20px rgba(234, 88, 12, 0.45);
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
+      transition: transform 0.08s, box-shadow 0.08s, filter 0.15s;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-primary:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #9a3412, 0 4px 10px rgba(234, 88, 12, 0.4);
+    }
+
+    .btn-share {
+      width: 100%;
+      margin-top: 10px;
+      padding: 13px 18px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 14px;
+      background: #000000;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: background 0.15s, transform 0.08s, border-color 0.15s;
+    }
+
+    .btn-share:hover {
+      background: #18181b;
+      border-color: rgba(255, 255, 255, 0.45);
+    }
+
+    .btn-share:active {
+      transform: scale(0.97);
+    }
+
+    .btn-share svg {
+      width: 17px;
+      height: 17px;
+      fill: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* ランク別カラー＆スタンプ演出 */
+    .rank-circle.rank-S {
+      background: linear-gradient(135deg, #fef08a 0%, #f59e0b 50%, #b45309 100%);
+      border-color: #ffffff;
+      color: #451a03;
+      box-shadow: 0 0 26px rgba(250, 204, 21, 0.9), inset 0 0 10px rgba(255, 255, 255, 0.8);
+    }
+    .rank-circle.rank-A {
+      background: linear-gradient(135deg, #fb923c 0%, #ef4444 100%);
+      border-color: #fed7aa;
+      color: #ffffff;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.75);
+    }
+    .rank-circle.rank-B {
+      background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
+      border-color: #bae6fd;
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.7);
+    }
+    .rank-circle.rank-C {
+      background: linear-gradient(135deg, #4ade80 0%, #16a34a 100%);
+      border-color: #bbf7d0;
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(34, 197, 94, 0.65);
+    }
+    .rank-circle.rank-FAILED {
+      background: linear-gradient(135deg, #475569 0%, #1e293b 100%);
+      border-color: #94a3b8;
+      color: #cbd5e1;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      box-shadow: none;
+    }
+
+    @keyframes stampPop {
+      0% { transform: scale(2.6) rotate(-18deg); opacity: 0; }
+      65% { transform: scale(0.9) rotate(4deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    .rank-stamp-anim {
+      animation: stampPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* スコア内訳ボックス */
+    .score-breakdown {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    .breakdown-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 3px 0;
+    }
+
+    .breakdown-row.total {
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
+      margin-top: 6px;
+      padding-top: 7px;
+      font-size: 15px;
+      font-weight: 900;
+      color: #fef08a;
+    }
+
+    .breakdown-val {
+      font-variant-numeric: tabular-nums;
+      font-weight: bold;
+      color: #f8fafc;
+    }
+
+    .breakdown-row.total .breakdown-val {
+      color: #fde047;
+      font-size: 18px;
+    }
+
+    .rank-guide {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      background: rgba(30, 41, 59, 0.7);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+
+    .result-meta {
+      text-align: left;
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.6;
+    }
+
+    .new-record-tag {
+      display: inline-block;
+      background: #ef4444;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 2px 6px;
+      border-radius: 6px;
+      margin-left: 6px;
+      vertical-align: middle;
+      animation: pulseWarning 0.5s infinite alternate;
+    }
+
+    /* モバイル向け微調整 */
+    @media (max-width: 540px) {
+      .hp-container { width: 118px; }
+      #timerBox { min-width: 96px; padding: 5px 8px; }
+      #timerValue { font-size: 23px; }
+      #bashBtn { width: 112px; height: 112px; }
+      #bashBtn .bash-icon { font-size: 24px; }
+      #bashBtn .bash-title { font-size: 12px; }
+      .game-title { font-size: 28px; }
+      .result-score-num { font-size: 46px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- メインゲームキャンバス -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 上部HUD -->
+  <div id="hud">
+    <div class="hud-left">
+      <div class="hud-box hp-container">
+        <div class="hp-header">
+          <span>HP</span>
+          <span id="hpText">100 / 100</span>
+        </div>
+        <div class="hp-bar-bg">
+          <div id="hpBarFill"></div>
+        </div>
+      </div>
+      <div class="hud-box stat-row">
+        <span class="stat-label">トレイン中</span>
+        <span id="trainCount">0</span>
+        <span class="stat-label">体</span>
+      </div>
+    </div>
+
+    <div class="hud-center">
+      <div id="timerBox" class="hud-box">
+        <div id="timerLabel">TIME</div>
+        <div id="timerValue">15.0</div>
+      </div>
+    </div>
+
+    <div class="hud-right" style="align-items: flex-end;">
+      <button id="muteBtn" type="button" aria-label="サウンド切り替え">🔊 音ON</button>
+      <div class="hud-box stat-row">
+        <span class="stat-label">BEST</span>
+        <span id="bestScoreHud">0</span>
+        <span class="stat-label">pt</span>
+        <span id="bestRankHud" style="color:#fde047; font-size:12px; margin-left:2px;">-</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右下：必殺技ボタン -->
+  <div id="bashBtnContainer">
+    <button id="bashBtn" type="button" class="disabled">
+      <span class="bash-icon">⚔️</span>
+      <span class="bash-title">ボーリング<br>バッシュ！</span>
+      <span class="bash-sub">[SPACE / TAP]</span>
+    </button>
+  </div>
+
+  <!-- スタート画面オーバーレイ -->
+  <div id="startOverlay" class="overlay">
+    <div class="modal-card">
+      <div class="game-title">ボーリングバッシュ</div>
+      <div class="game-subtitle">BOWLING BASH — 15 SEC MOB CRUSH</div>
+
+      <div class="rules-box">
+        <p>① <span class="highlight-yellow">制限時間15秒</span>以内にマップを走り回り、敵を近づけておびき寄せろ！</p>
+        <p>② 敵は弱い攻撃で殴ってくる。<span class="highlight-red">集めすぎて囲まれると倒される</span>ので注意！</p>
+        <p>③ 敵を前方の範囲に集めたら、必殺技<span class="highlight-orange">「ボーリングバッシュ」</span>で一撃粉砕！</p>
+        <div class="rank-guide">
+          <strong>🏆 スコア＆ランク基準</strong><br>
+          基本点(撃破×100) ＋ 残り時間ボーナス(撃破×残秒×10)<br>
+          <span style="color:#fde047;">S:5000〜</span> / <span style="color:#fb923c;">A:3000〜</span> / <span style="color:#38bdf8;">B:1500〜</span> / <span style="color:#4ade80;">C:1〜</span>
+        </div>
+      </div>
+
+      <div class="controls-hint">
+        💻 PC：WASD / 矢印キー（またはドラッグ）で移動、Space / Enter / クリックで必殺技<br>
+        📱 スマホ：画面ドラッグで移動、右下のボタンで必殺技
+      </div>
+
+      <button id="startBtn" class="btn-primary" type="button">ゲームスタート！</button>
+    </div>
+  </div>
+
+  <!-- リザルト画面オーバーレイ -->
+  <div id="resultOverlay" class="overlay hidden">
+    <div class="modal-card">
+      <div id="resultBadge" class="result-badge badge-clear">BOWLING BASH!</div>
+      <div id="resultTitle" class="game-title" style="font-size: 26px;">一撃粉砕！</div>
+
+      <div class="result-score-wrap" style="margin: 6px 0 10px;">
+        <span id="resultScoreNum" class="result-score-num">0</span>
+        <span class="result-score-unit">pt</span>
+      </div>
+
+      <div class="score-breakdown">
+        <div class="breakdown-row">
+          <span>撃破数</span>
+          <span id="bdKills" class="breakdown-val">0 体</span>
+        </div>
+        <div class="breakdown-row">
+          <span>基本スコア（撃破×100）</span>
+          <span id="bdBase" class="breakdown-val">0 pt</span>
+        </div>
+        <div class="breakdown-row">
+          <span>残り時間（<span id="bdTime">0.0</span>秒）ボーナス</span>
+          <span id="bdBonus" class="breakdown-val">+0 pt</span>
+        </div>
+        <div class="breakdown-row total">
+          <span>合計スコア</span>
+          <span id="bdTotal" class="breakdown-val">0 pt</span>
+        </div>
+      </div>
+
+      <div class="result-rank-row">
+        <div id="resultRank" class="rank-circle">C</div>
+        <div class="result-meta">
+          <div id="resultComment">もっと敵を集めてみよう！</div>
+          <div>ベスト：<strong id="resultBest">0</strong> pt（最高 <strong id="resultBestRank">-</strong>）<span id="newRecordTag" class="new-record-tag" style="display:none;">NEW!</span></div>
+          <div id="resultSubInfo" style="font-size: 11px; color: #94a3b8;">残り時間 0.0秒で発動</div>
+        </div>
+      </div>
+
+      <button id="retryBtn" class="btn-primary" type="button">もう一度遊ぶ</button>
+      <button id="shareBtn" class="btn-share" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+        </svg>
+        <span>Xで結果をシェア</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =====================================================================
+     * ボーリングバッシュ (Bowling Bash) - Single-file HTML5 Canvas Game
+     * =====================================================================
+     */
+
+    // ---------------------------------------------------------------------
+    // 定数設定
+    // ---------------------------------------------------------------------
+    const WORLD_WIDTH = 2000;
+    const WORLD_HEIGHT = 2000;
+    const TIME_LIMIT = 15.0;          // 制限時間（秒）
+    const ENEMY_COUNT = 140;          // マップ上の敵総数
+    const AGGRO_RADIUS = 225;         // 敵が反応する距離
+    const BASH_RANGE = 235;           // ボーリングバッシュのリーチ
+    const BASH_HALF_ANGLE = Math.PI * 0.38; // 扇形の半角（約68度、合計約136度）
+    const STORAGE_KEY = 'bowling_bash_best_score_v2';
+    const STORAGE_RANK_KEY = 'bowling_bash_best_rank_v2';
+
+    // ---------------------------------------------------------------------
+    // DOM要素の取得
+    // ---------------------------------------------------------------------
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const timerBox = document.getElementById('timerBox');
+    const timerValue = document.getElementById('timerValue');
+    const hpBarFill = document.getElementById('hpBarFill');
+    const hpText = document.getElementById('hpText');
+    const trainCountEl = document.getElementById('trainCount');
+    const bestScoreHud = document.getElementById('bestScoreHud');
+    const bestRankHud = document.getElementById('bestRankHud');
+    const muteBtn = document.getElementById('muteBtn');
+    const bashBtn = document.getElementById('bashBtn');
+
+    const startOverlay = document.getElementById('startOverlay');
+    const startBtn = document.getElementById('startBtn');
+    const resultOverlay = document.getElementById('resultOverlay');
+    const resultBadge = document.getElementById('resultBadge');
+    const resultTitle = document.getElementById('resultTitle');
+    const resultScoreNum = document.getElementById('resultScoreNum');
+    const bdKills = document.getElementById('bdKills');
+    const bdBase = document.getElementById('bdBase');
+    const bdTime = document.getElementById('bdTime');
+    const bdBonus = document.getElementById('bdBonus');
+    const bdTotal = document.getElementById('bdTotal');
+    const resultRank = document.getElementById('resultRank');
+    const resultComment = document.getElementById('resultComment');
+    const resultBest = document.getElementById('resultBest');
+    const resultBestRank = document.getElementById('resultBestRank');
+    const newRecordTag = document.getElementById('newRecordTag');
+    const resultSubInfo = document.getElementById('resultSubInfo');
+    const retryBtn = document.getElementById('retryBtn');
+    const shareBtn = document.getElementById('shareBtn');
+
+    // ---------------------------------------------------------------------
+    // Web Audio API プロシージャル効果音マネージャー
+    // ---------------------------------------------------------------------
+    const Sound = {
+      ctx: null,
+      muted: false,
+
+      init() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        } catch (e) {
+          // オーディオ初期化失敗時は無音で続行
+        }
+      },
+
+      toggleMute() {
+        this.muted = !this.muted;
+        muteBtn.textContent = this.muted ? '🔇 音OFF' : '🔊 音ON';
+      },
+
+      // 敵が気づいたときのピコン音
+      playAggro() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.08);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      },
+
+      // 主人公の被弾音（軽い打撃）
+      playHit() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.09);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      },
+
+      // カウントダウン警告音
+      playTick(urgent = false) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(urgent ? 920 : 660, now);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      },
+
+      // ボーリングバッシュ発動！豪快な斬撃＋爆発＋ピンが弾ける連打音
+      playBowlingBash(killCount) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        // 1. 重低音インパクト
+        const bass = this.ctx.createOscillator();
+        const bassGain = this.ctx.createGain();
+        bass.type = 'sawtooth';
+        bass.frequency.setValueAtTime(180, now);
+        bass.frequency.exponentialRampToValueAtTime(32, now + 0.45);
+        bassGain.gain.setValueAtTime(0.32, now);
+        bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        bass.connect(bassGain);
+        bassGain.connect(this.ctx.destination);
+        bass.start(now);
+        bass.stop(now + 0.48);
+
+        // 2. ノイズ斬撃・衝撃波
+        const bufferSize = this.ctx.sampleRate * 0.35;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1400, now);
+        filter.frequency.exponentialRampToValueAtTime(300, now + 0.35);
+        const noiseGain = this.ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.35, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+        noise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(this.ctx.destination);
+        noise.start(now);
+
+        // 3. ボウリングのピンが弾け飛ぶような爽快な連続ヒット音
+        const hits = Math.min(killCount, 18);
+        for (let i = 0; i < hits; i++) {
+          const t = now + 0.05 + i * 0.032;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          const baseFreq = 420 + i * 48 + Math.random() * 80;
+          osc.frequency.setValueAtTime(baseFreq, t);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.6, t + 0.06);
+          gain.gain.setValueAtTime(0.11, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.08);
+        }
+      },
+
+      // 勝利ファンファーレ
+      playFanfare() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const t = now + idx * 0.08;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.12, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.32);
+        });
+      },
+
+      // ゲームオーバー / タイムアップ音
+      playFail() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [330, 293.66, 246.94, 196];
+        notes.forEach((freq, idx) => {
+          const t = now + idx * 0.11;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.09, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.22);
+        });
+      }
+    };
+
+    // ---------------------------------------------------------------------
+    // ゲーム状態管理
+    // ---------------------------------------------------------------------
+    let screenW = window.innerWidth;
+    let screenH = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    let bestScore = 0;
+    let bestRank = '-';
+    try {
+      bestScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
+      bestRank = localStorage.getItem(STORAGE_RANK_KEY) || '-';
+    } catch (e) {
+      bestScore = 0;
+      bestRank = '-';
+    }
+    bestScoreHud.textContent = bestScore.toLocaleString();
+    bestRankHud.textContent = bestRank !== '-' ? `[${bestRank}]` : '';
+
+    // 状態: 'TITLE' | 'PLAYING' | 'BASHING' | 'RESULT'
+    let gameState = 'TITLE';
+    let timeLeft = TIME_LIMIT;
+    let lastCountdownSec = 4;
+    let bashTriggerTimeLeft = 0;
+
+    // 演出用変数
+    let hitStopTimer = 0;
+    let bashAnimTimer = 0;
+    let screenFlashAlpha = 0;
+    let shakeIntensity = 0;
+    let bashKills = 0;
+    let lastTotalScore = 0;
+    let displayedCombo = 0;
+    let inZoneCount = 0;
+    let endReason = 'BASH'; // 'BASH' | 'DEAD' | 'TIMEUP'
+
+    // カメラ
+    const camera = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 };
+
+    // 主人公オブジェクト
+    const player = {
+      x: WORLD_WIDTH / 2,
+      y: WORLD_HEIGHT / 2,
+      radius: 18,
+      speed: 245,
+      angle: 0,
+      hp: 100,
+      maxHp: 100,
+      hitFlash: 0,
+      walkCycle: 0,
+      moving: false
+    };
+
+    // エンティティ配列
+    let enemies = [];
+    let particles = [];
+    let floatingTexts = [];
+    let slashEffects = [];
+    let groundDecors = [];
+
+    // 入力状態（キーボード & バーチャルジョイスティック）
+    const keys = {};
+    const joystick = {
+      active: false,
+      pointerId: null,
+      pointerType: 'mouse',
+      movedDist: 0,
+      originX: 0,
+      originY: 0,
+      currX: 0,
+      currY: 0,
+      dx: 0,
+      dy: 0,
+      maxDist: 56
+    };
+
+    // ---------------------------------------------------------------------
+    // キャンバスリサイズ対応
+    // ---------------------------------------------------------------------
+    function resizeCanvas() {
+      screenW = window.innerWidth;
+      screenH = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(screenW * dpr);
+      canvas.height = Math.floor(screenH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // ---------------------------------------------------------------------
+    // マップ装飾と敵の初期化
+    // ---------------------------------------------------------------------
+    function initWorld() {
+      // 主人公リセット
+      player.x = WORLD_WIDTH / 2;
+      player.y = WORLD_HEIGHT / 2;
+      player.hp = player.maxHp;
+      player.angle = 0;
+      player.hitFlash = 0;
+      player.walkCycle = 0;
+      player.moving = false;
+
+      camera.x = player.x;
+      camera.y = player.y;
+
+      timeLeft = TIME_LIMIT;
+      lastCountdownSec = 4;
+      hitStopTimer = 0;
+      bashAnimTimer = 0;
+      screenFlashAlpha = 0;
+      shakeIntensity = 0;
+      bashKills = 0;
+      displayedCombo = 0;
+
+      particles = [];
+      floatingTexts = [];
+      slashEffects = [];
+
+      // 地面の装飾（草むら・小石）を生成
+      groundDecors = [];
+      for (let i = 0; i < 160; i++) {
+        groundDecors.push({
+          x: 60 + Math.random() * (WORLD_WIDTH - 120),
+          y: 60 + Math.random() * (WORLD_HEIGHT - 120),
+          type: Math.random() < 0.65 ? 'grass' : 'stone',
+          size: 5 + Math.random() * 7
+        });
+      }
+
+      // 敵を約140体、主人公の初期位置から少し離して配置（小さな群れも混ぜる）
+      enemies = [];
+      const enemyTypes = [
+        { color: '#4ade80', dark: '#15803d', eye: '#fef08a', speed: 158 }, // スライム緑
+        { color: '#a78bfa', dark: '#5b21b6', eye: '#fde047', speed: 168 }, // ゴブリン紫
+        { color: '#38bdf8', dark: '#0369a1', eye: '#ffffff', speed: 162 }  // アイススライム青
+      ];
+
+      for (let i = 0; i < ENEMY_COUNT; i++) {
+        let ex, ey, dist;
+        let tries = 0;
+        do {
+          ex = 80 + Math.random() * (WORLD_WIDTH - 160);
+          ey = 80 + Math.random() * (WORLD_HEIGHT - 160);
+          dist = Math.hypot(ex - player.x, ey - player.y);
+          tries++;
+        } while (dist < 250 && tries < 30);
+
+        const t = enemyTypes[i % enemyTypes.length];
+        enemies.push({
+          x: ex,
+          y: ey,
+          vx: 0,
+          vy: 0,
+          radius: 13 + Math.random() * 3,
+          speed: t.speed + (Math.random() * 24 - 12),
+          color: t.color,
+          darkColor: t.dark,
+          eyeColor: t.eye,
+          state: 'IDLE', // 'IDLE' | 'CHASE' | 'BLASTED'
+          inBashZone: false,
+          wanderAngle: Math.random() * Math.PI * 2,
+          wanderTimer: 0.5 + Math.random() * 2.5,
+          aggroIconTimer: 0,
+          attackCooldown: Math.random() * 0.4,
+          bouncePhase: Math.random() * Math.PI * 2,
+          spin: 0,
+          spinSpeed: 0,
+          blastLife: 0
+        });
+      }
+
+      updateHUD();
+    }
+
+    // ---------------------------------------------------------------------
+    // ゲーム開始・終了処理
+    // ---------------------------------------------------------------------
+    function startGame() {
+      Sound.init();
+      initWorld();
+      gameState = 'PLAYING';
+      startOverlay.classList.add('hidden');
+      resultOverlay.classList.add('hidden');
+      bashBtn.classList.remove('disabled');
+      timerBox.classList.remove('warning');
+    }
+
+    function triggerBowlingBash() {
+      if (gameState !== 'PLAYING') return;
+
+      Sound.init();
+      gameState = 'BASHING';
+      endReason = 'BASH';
+      bashTriggerTimeLeft = Math.max(0, timeLeft);
+      bashBtn.classList.add('disabled');
+      timerBox.classList.remove('warning');
+
+      // 前方扇形エリア内の敵を判定
+      let kills = 0;
+      const cosHalf = Math.cos(BASH_HALF_ANGLE);
+      const dirX = Math.cos(player.angle);
+      const dirY = Math.sin(player.angle);
+
+      for (const e of enemies) {
+        if (e.state === 'BLASTED') continue;
+        const dx = e.x - player.x;
+        const dy = e.y - player.y;
+        const dist = Math.hypot(dx, dy);
+
+        // 密着している敵も巻き込めるよう少し寛容に判定
+        let inZone = false;
+        if (dist <= BASH_RANGE + e.radius) {
+          if (dist < 42) {
+            inZone = true;
+          } else {
+            const dot = (dx * dirX + dy * dirY) / dist;
+            if (dot >= cosHalf) {
+              inZone = true;
+            }
+          }
+        }
+
+        if (inZone) {
+          kills++;
+          e.state = 'BLASTED';
+          // ボウリングのピンのように前方へ吹き飛ばす
+          const spreadAngle = player.angle + (Math.random() - 0.5) * 0.85;
+          const power = 620 + Math.random() * 480;
+          e.vx = Math.cos(spreadAngle) * power;
+          e.vy = Math.sin(spreadAngle) * power;
+          e.spinSpeed = (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 14);
+          e.blastLife = 0.55 + Math.random() * 0.45;
+
+          // 巨大ダメージ数字 "9999!" (多すぎると重くなるので上限調整しつつ表示)
+          if (kills <= 45 || kills % 2 === 0) {
+            floatingTexts.push({
+              x: e.x + (Math.random() - 0.5) * 20,
+              y: e.y - 10,
+              vy: -90 - Math.random() * 50,
+              text: '9999!',
+              color: '#fef08a',
+              stroke: '#b91c1c',
+              size: 20 + Math.random() * 8,
+              life: 0.95,
+              maxLife: 0.95
+            });
+          }
+
+          // 粉砕パーティクル
+          spawnBurstParticles(e.x, e.y, e.color, 6);
+        }
+      }
+
+      bashKills = kills;
+      displayedCombo = 0;
+
+      // 豪快な斬撃＆衝撃波エフェクトを登録
+      slashEffects.push({
+        x: player.x,
+        y: player.y,
+        angle: player.angle,
+        life: 0.65,
+        maxLife: 0.65
+      });
+
+      // ヒットストップ・フラッシュ・シェイク
+      hitStopTimer = kills > 0 ? 0.11 : 0.05;
+      bashAnimTimer = 1.55;
+      screenFlashAlpha = kills > 0 ? 0.85 : 0.45;
+      shakeIntensity = kills > 0 ? Math.min(28, 12 + kills * 0.35) : 8;
+
+      Sound.playBowlingBash(kills);
+    }
+
+    function finishGame(reason) {
+      gameState = 'RESULT';
+      endReason = reason;
+      bashBtn.classList.add('disabled');
+      timerBox.classList.remove('warning');
+
+      // スコア計算（基本スコア + 残り時間ボーナス）
+      const kills = reason === 'BASH' ? bashKills : 0;
+      const remTime = reason === 'BASH' ? bashTriggerTimeLeft : 0;
+      const baseScore = kills * 100;
+      const timeBonus = kills > 0 ? Math.floor(kills * remTime * 10) : 0;
+      const totalScore = baseScore + timeBonus;
+      lastTotalScore = totalScore;
+
+      // ランク判定（S / A / B / C / FAILED）
+      let rank = 'FAILED';
+      let comment = 'もっと敵を引きつけてから撃とう！';
+      if (totalScore >= 5000) {
+        rank = 'S';
+        comment = '伝説のバッシュマスター！圧倒的な大群粉砕！';
+      } else if (totalScore >= 3000) {
+        rank = 'A';
+        comment = '凄まじい一撃！Sランクまであと少し！';
+      } else if (totalScore >= 1500) {
+        rank = 'B';
+        comment = 'ナイスバッシュ！素早く大群を集めよう！';
+      } else if (totalScore >= 1) {
+        rank = 'C';
+        comment = 'まずはクリア！さらに多くの敵を巻き込もう！';
+      }
+
+      // ベストスコア・最高ランク更新
+      const rankOrder = { '-': 0, 'FAILED': 0, 'C': 1, 'B': 2, 'A': 3, 'S': 4 };
+      let isNewRecord = false;
+      if (totalScore > bestScore) {
+        bestScore = totalScore;
+        isNewRecord = true;
+        try {
+          localStorage.setItem(STORAGE_KEY, String(bestScore));
+        } catch (e) {}
+        bestScoreHud.textContent = bestScore.toLocaleString();
+      }
+      if ((rankOrder[rank] || 0) > (rankOrder[bestRank] || 0)) {
+        bestRank = rank;
+        try {
+          localStorage.setItem(STORAGE_RANK_KEY, bestRank);
+        } catch (e) {}
+        bestRankHud.textContent = `[${bestRank}]`;
+      }
+
+      // タイトル・バッジ・サウンド設定
+      if (reason === 'DEAD') {
+        resultBadge.textContent = 'FAILED';
+        resultBadge.className = 'result-badge badge-fail';
+        resultTitle.textContent = '敵に殴り倒された！';
+        comment = '集めすぎに注意！囲まれる前に撃とう！';
+        resultSubInfo.textContent = `HPが0になった（残り ${Math.max(0, timeLeft).toFixed(1)}秒）`;
+        Sound.playFail();
+      } else if (reason === 'TIMEUP') {
+        resultBadge.textContent = 'FAILED';
+        resultBadge.className = 'result-badge badge-fail';
+        resultTitle.textContent = '時間切れ！';
+        comment = '15秒以内にボーリングバッシュを撃とう！';
+        resultSubInfo.textContent = '制限時間終了';
+        Sound.playFail();
+      } else if (kills === 0) {
+        resultBadge.textContent = 'FAILED';
+        resultBadge.className = 'result-badge badge-fail';
+        resultTitle.textContent = '空振り…！';
+        comment = '前方の範囲に敵を入れてから発動しよう！';
+        resultSubInfo.textContent = `残り時間 ${remTime.toFixed(1)}秒で発動`;
+        Sound.playFail();
+      } else {
+        resultBadge.textContent = 'BOWLING BASH!';
+        resultBadge.className = 'result-badge badge-clear';
+        resultTitle.textContent = rank === 'S' ? '圧巻の一撃粉砕！' : '一撃粉砕！';
+        resultSubInfo.textContent = `残り時間 ${remTime.toFixed(1)}秒で発動`;
+        Sound.playFanfare();
+      }
+
+      // 内訳表示の更新
+      resultScoreNum.textContent = totalScore.toLocaleString();
+      bdKills.textContent = `${kills} 体`;
+      bdBase.textContent = `${baseScore.toLocaleString()} pt`;
+      bdTime.textContent = remTime.toFixed(1);
+      bdBonus.textContent = `+${timeBonus.toLocaleString()} pt`;
+      bdTotal.textContent = `${totalScore.toLocaleString()} pt`;
+
+      // ランクスタンプ演出をリスタート
+      resultRank.className = `rank-circle rank-${rank}`;
+      resultRank.textContent = rank;
+      void resultRank.offsetWidth; // リフロー強制でアニメーション再発火
+      resultRank.classList.add('rank-stamp-anim');
+
+      resultComment.textContent = comment;
+      resultBest.textContent = bestScore.toLocaleString();
+      resultBestRank.textContent = bestRank;
+      newRecordTag.style.display = isNewRecord ? 'inline-block' : 'none';
+
+      resultOverlay.classList.remove('hidden');
+    }
+
+    function spawnBurstParticles(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 80 + Math.random() * 260;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          size: 3 + Math.random() * 5,
+          color: Math.random() < 0.3 ? '#fef08a' : color,
+          life: 0.4 + Math.random() * 0.4,
+          maxLife: 0.8
+        });
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // 更新処理 (メインゲームロジック)
+    // ---------------------------------------------------------------------
+    function update(dt) {
+      // 画面フラッシュとシェイクの減衰
+      if (screenFlashAlpha > 0) {
+        screenFlashAlpha = Math.max(0, screenFlashAlpha - dt * 2.4);
+      }
+      if (shakeIntensity > 0) {
+        shakeIntensity = Math.max(0, shakeIntensity - dt * 32);
+      }
+
+      // パーティクル・ダメージ数字・斬撃エフェクトは常に更新
+      updateEffects(dt);
+
+      if (gameState === 'PLAYING') {
+        updatePlaying(dt);
+      } else if (gameState === 'BASHING') {
+        updateBashing(dt);
+      }
+    }
+
+    function updatePlaying(dt) {
+      // 1. タイマー更新
+      timeLeft -= dt;
+      if (timeLeft <= 3.0 && timeLeft > 0) {
+        timerBox.classList.add('warning');
+        const sec = Math.ceil(timeLeft);
+        if (sec < lastCountdownSec) {
+          lastCountdownSec = sec;
+          Sound.playTick(true);
+        }
+      }
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        updateHUD();
+        finishGame('TIMEUP');
+        return;
+      }
+
+      // 2. プレイヤー移動入力
+      let ix = 0;
+      let iy = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+
+      if (ix === 0 && iy === 0 && joystick.active) {
+        ix = joystick.dx;
+        iy = joystick.dy;
+      }
+
+      const len = Math.hypot(ix, iy);
+      if (len > 0.08) {
+        const nx = ix / (len > 1 ? len : 1);
+        const ny = iy / (len > 1 ? len : 1);
+        player.x += nx * player.speed * dt;
+        player.y += ny * player.speed * dt;
+
+        // 滑らかに向きを補間
+        const targetAngle = Math.atan2(ny, nx);
+        let diff = targetAngle - player.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        player.angle += diff * Math.min(1, dt * 16);
+
+        player.moving = true;
+        player.walkCycle += dt * 12;
+      } else {
+        player.moving = false;
+      }
+
+      // マップ端の制限
+      const pad = 28;
+      player.x = Math.max(pad, Math.min(WORLD_WIDTH - pad, player.x));
+      player.y = Math.max(pad, Math.min(WORLD_HEIGHT - pad, player.y));
+
+      if (player.hitFlash > 0) player.hitFlash = Math.max(0, player.hitFlash - dt * 4);
+
+      // カメラ追従
+      camera.x += (player.x - camera.x) * Math.min(1, dt * 10);
+      camera.y += (player.y - camera.y) * Math.min(1, dt * 10);
+
+      // 3. 敵のAI・追跡・押し合い・攻撃
+      let aggroSoundPlayedThisFrame = false;
+      let chasingCount = 0;
+      inZoneCount = 0;
+      const cosHalf = Math.cos(BASH_HALF_ANGLE);
+      const pDirX = Math.cos(player.angle);
+      const pDirY = Math.sin(player.angle);
+
+      for (let i = 0; i < enemies.length; i++) {
+        const e = enemies[i];
+        if (e.state === 'BLASTED') continue;
+
+        const dx = player.x - e.x;
+        const dy = player.y - e.y;
+        const dist = Math.hypot(dx, dy);
+
+        // 必殺技の予測範囲内判定（ハイライト表示用）
+        let inZone = false;
+        if (dist <= BASH_RANGE + e.radius) {
+          if (dist < 42) {
+            inZone = true;
+          } else {
+            const dot = ((-dx) * pDirX + (-dy) * pDirY) / dist;
+            if (dot >= cosHalf) inZone = true;
+          }
+        }
+        e.inBashZone = inZone;
+        if (inZone) inZoneCount++;
+
+        if (e.aggroIconTimer > 0) e.aggroIconTimer -= dt;
+        if (e.attackCooldown > 0) e.attackCooldown -= dt;
+
+        if (e.state === 'IDLE') {
+          if (dist < AGGRO_RADIUS) {
+            e.state = 'CHASE';
+            e.aggroIconTimer = 0.75;
+            if (!aggroSoundPlayedThisFrame) {
+              Sound.playAggro();
+              aggroSoundPlayedThisFrame = true;
+            }
+          } else {
+            // ゆっくり徘徊
+            e.wanderTimer -= dt;
+            if (e.wanderTimer <= 0) {
+              e.wanderAngle = Math.random() * Math.PI * 2;
+              e.wanderTimer = 1.2 + Math.random() * 2.5;
+            }
+            e.vx = Math.cos(e.wanderAngle) * 22;
+            e.vy = Math.sin(e.wanderAngle) * 22;
+            e.bouncePhase += dt * 3;
+          }
+        }
+
+        if (e.state === 'CHASE') {
+          chasingCount++;
+          const dirX = dist > 0.001 ? dx / dist : 0;
+          const dirY = dist > 0.001 ? dy / dist : 0;
+          e.vx = dirX * e.speed;
+          e.vy = dirY * e.speed;
+          e.bouncePhase += dt * 11;
+
+          // 主人公への弱い近接攻撃
+          const hitDist = player.radius + e.radius + 4;
+          if (dist < hitDist && e.attackCooldown <= 0) {
+            const dmg = 3 + Math.floor(Math.random() * 2); // 3〜4ダメージ
+            player.hp = Math.max(0, player.hp - dmg);
+            player.hitFlash = 1.0;
+            shakeIntensity = Math.max(shakeIntensity, 4.5);
+            e.attackCooldown = 0.65 + Math.random() * 0.25;
+            Sound.playHit();
+
+            floatingTexts.push({
+              x: player.x + (Math.random() - 0.5) * 24,
+              y: player.y - 24,
+              vy: -55,
+              text: `-${dmg}`,
+              color: '#fca5a5',
+              stroke: '#7f1d1d',
+              size: 14,
+              life: 0.55,
+              maxLife: 0.55
+            });
+
+            if (player.hp <= 0) {
+              updateHUD(chasingCount);
+              finishGame('DEAD');
+              return;
+            }
+          }
+        }
+      }
+
+      // 敵同士の柔らかい押し合い（Separation）で気持ちいいトレイン大群を形成
+      for (let i = 0; i < enemies.length; i++) {
+        const a = enemies[i];
+        if (a.state === 'BLASTED') continue;
+
+        for (let j = i + 1; j < enemies.length; j++) {
+          const b = enemies[j];
+          if (b.state === 'BLASTED') continue;
+
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const minDist = a.radius + b.radius + 2;
+          if (Math.abs(dx) < minDist && Math.abs(dy) < minDist) {
+            const d2 = dx * dx + dy * dy;
+            if (d2 > 0.01 && d2 < minDist * minDist) {
+              const d = Math.sqrt(d2);
+              const overlap = (minDist - d) * 0.42;
+              const nx = dx / d;
+              const ny = dy / d;
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+            }
+          }
+        }
+
+        // 位置反映 & マップ境界クランプ
+        a.x = Math.max(24, Math.min(WORLD_WIDTH - 24, a.x + a.vx * dt));
+        a.y = Math.max(24, Math.min(WORLD_HEIGHT - 24, a.y + a.vy * dt));
+      }
+
+      updateHUD(chasingCount);
+    }
+
+    function updateBashing(dt) {
+      // ヒットストップ中は一瞬止める
+      if (hitStopTimer > 0) {
+        hitStopTimer -= dt;
+        return;
+      }
+
+      // コンボ数字を高速カウントアップ
+      if (displayedCombo < bashKills) {
+        const step = Math.max(1, Math.ceil(bashKills * dt * 2.8));
+        displayedCombo = Math.min(bashKills, displayedCombo + step);
+      }
+
+      // 吹き飛んだ敵の移動とボウリング連鎖巻き込み・粉砕
+      for (const e of enemies) {
+        if (e.state === 'BLASTED' && e.blastLife > 0) {
+          e.x += e.vx * dt;
+          e.y += e.vy * dt;
+          e.vx *= Math.pow(0.25, dt);
+          e.vy *= Math.pow(0.25, dt);
+          e.spin += e.spinSpeed * dt;
+          e.blastLife -= dt;
+
+          // 高速で吹き飛んでいる敵が他の敵にぶつかるとピン連鎖で巻き込む
+          const spd = Math.hypot(e.vx, e.vy);
+          if (spd > 180) {
+            for (const other of enemies) {
+              if (other.state === 'BLASTED') continue;
+              const dist = Math.hypot(other.x - e.x, other.y - e.y);
+              if (dist < e.radius + other.radius + 8) {
+                other.state = 'BLASTED';
+                bashKills++;
+                const ang = Math.atan2(other.y - e.y, other.x - e.x);
+                const pwr = 360 + Math.random() * 260;
+                other.vx = Math.cos(ang) * pwr;
+                other.vy = Math.sin(ang) * pwr;
+                other.spinSpeed = (Math.random() < 0.5 ? -1 : 1) * 18;
+                other.blastLife = 0.5 + Math.random() * 0.3;
+                spawnBurstParticles(other.x, other.y, other.color, 5);
+                floatingTexts.push({
+                  x: other.x,
+                  y: other.y - 10,
+                  vy: -85,
+                  text: '9999!',
+                  color: '#fde047',
+                  stroke: '#b91c1c',
+                  size: 18,
+                  life: 0.75,
+                  maxLife: 0.75
+                });
+              }
+            }
+          }
+
+          if (e.blastLife <= 0) {
+            spawnBurstParticles(e.x, e.y, e.color, 8);
+          }
+        }
+      }
+
+      bashAnimTimer -= dt;
+      if (bashAnimTimer <= 0) {
+        finishGame('BASH');
+      }
+    }
+
+    function updateEffects(dt) {
+      // パーティクル
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= Math.pow(0.15, dt);
+        p.vy *= Math.pow(0.15, dt);
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      // ダメージ数字
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const f = floatingTexts[i];
+        f.y += f.vy * dt;
+        f.vy *= Math.pow(0.3, dt);
+        f.life -= dt;
+        if (f.life <= 0) floatingTexts.splice(i, 1);
+      }
+
+      // 斬撃エフェクト
+      for (let i = slashEffects.length - 1; i >= 0; i--) {
+        const s = slashEffects[i];
+        s.life -= dt;
+        if (s.life <= 0) slashEffects.splice(i, 1);
+      }
+    }
+
+    function updateHUD(chasingCount = 0) {
+      timerValue.textContent = Math.max(0, timeLeft).toFixed(1);
+      const hpPct = Math.max(0, (player.hp / player.maxHp) * 100);
+      hpBarFill.style.width = `${hpPct}%`;
+      if (hpPct > 50) {
+        hpBarFill.style.background = 'linear-gradient(90deg, #22c55e, #4ade80)';
+      } else if (hpPct > 25) {
+        hpBarFill.style.background = 'linear-gradient(90deg, #eab308, #facc15)';
+      } else {
+        hpBarFill.style.background = 'linear-gradient(90deg, #dc2626, #f87171)';
+      }
+      hpText.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+      trainCountEl.textContent = chasingCount;
+    }
+
+    // ---------------------------------------------------------------------
+    // 描画処理
+    // ---------------------------------------------------------------------
+    function draw() {
+      ctx.clearRect(0, 0, screenW, screenH);
+
+      // カメラオフセット＋画面シェイク
+      const shakeX = shakeIntensity > 0 ? (Math.random() - 0.5) * shakeIntensity * 2 : 0;
+      const shakeY = shakeIntensity > 0 ? (Math.random() - 0.5) * shakeIntensity * 2 : 0;
+      const offsetX = screenW / 2 - camera.x + shakeX;
+      const offsetY = screenH / 2 - camera.y + shakeY;
+
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+
+      // 1. 地面（芝生＆石畳グリッド）
+      drawGround();
+
+      // 2. 必殺技の予測範囲（プレイ中のみ半透明表示）
+      if (gameState === 'PLAYING') {
+        drawTargetingZone();
+      }
+
+      // 3. 敵キャラクター
+      drawEnemies();
+
+      // 4. 主人公キャラクター
+      drawPlayer();
+
+      // 5. ボーリングバッシュ斬撃＆衝撃波
+      drawSlashEffects();
+
+      // 6. パーティクル & ダメージ数字
+      drawParticlesAndTexts();
+
+      ctx.restore();
+
+      // 7. 画面フラッシュ
+      if (screenFlashAlpha > 0) {
+        ctx.fillStyle = `rgba(255, 245, 200, ${screenFlashAlpha})`;
+        ctx.fillRect(0, 0, screenW, screenH);
+      }
+
+      // 8. 必殺技発動中の巨大コンボ表示
+      if (gameState === 'BASHING') {
+        drawBashComboBanner();
+      }
+
+      // 9. ミニマップ（左下）
+      if (gameState === 'PLAYING' || gameState === 'BASHING') {
+        drawMinimap();
+      }
+
+      // 10. バーチャルジョイスティック表示（タッチ操作中）
+      if (joystick.active && gameState === 'PLAYING') {
+        drawJoystick();
+      }
+    }
+
+    function drawGround() {
+      // マップ外の暗い背景
+      ctx.fillStyle = '#0b1017';
+      ctx.fillRect(camera.x - screenW, camera.y - screenH, screenW * 2, screenH * 2);
+
+      // フィールド本体（鮮やかなファンタジー草原）
+      ctx.fillStyle = '#2d4c3b';
+      ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+      // 移動速度が分かりやすいタイルグリッド
+      const tileSize = 90;
+      const startX = Math.max(0, Math.floor((camera.x - screenW / 2) / tileSize) * tileSize);
+      const endX = Math.min(WORLD_WIDTH, camera.x + screenW / 2 + tileSize);
+      const startY = Math.max(0, Math.floor((camera.y - screenH / 2) / tileSize) * tileSize);
+      const endY = Math.min(WORLD_HEIGHT, camera.y + screenH / 2 + tileSize);
+
+      for (let x = startX; x < endX; x += tileSize) {
+        for (let y = startY; y < endY; y += tileSize) {
+          const isAlt = ((x / tileSize) + (y / tileSize)) % 2 === 0;
+          ctx.fillStyle = isAlt ? '#315441' : '#294737';
+          ctx.fillRect(x, y, tileSize, tileSize);
+        }
+      }
+
+      // 薄い石畳ライン
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = startX; x <= endX; x += tileSize) {
+        ctx.moveTo(x, startY);
+        ctx.lineTo(x, endY);
+      }
+      for (let y = startY; y <= endY; y += tileSize) {
+        ctx.moveTo(startX, y);
+        ctx.lineTo(endX, y);
+      }
+      ctx.stroke();
+
+      // 地面の装飾（草・石）
+      for (const d of groundDecors) {
+        if (Math.abs(d.x - camera.x) > screenW * 0.65 || Math.abs(d.y - camera.y) > screenH * 0.65) continue;
+        if (d.type === 'grass') {
+          ctx.fillStyle = '#3f6e53';
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = '#475569';
+          ctx.beginPath();
+          ctx.ellipse(d.x, d.y, d.size * 1.1, d.size * 0.7, 0.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // フィールド外周の石壁ボーダー
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, WORLD_WIDTH - 10, WORLD_HEIGHT - 10);
+    }
+
+    function drawTargetingZone() {
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.rotate(player.angle);
+
+      const grad = ctx.createRadialGradient(0, 0, 15, 0, 0, BASH_RANGE);
+      grad.addColorStop(0, 'rgba(251, 146, 60, 0.28)');
+      grad.addColorStop(0.75, 'rgba(239, 68, 68, 0.16)');
+      grad.addColorStop(1, 'rgba(254, 240, 138, 0.32)');
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, BASH_RANGE, -BASH_HALF_ANGLE, BASH_HALF_ANGLE);
+      ctx.closePath();
+
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.stroke();
+
+      // 範囲内の敵数をガイド先端付近に表示
+      if (inZoneCount > 0) {
+        ctx.setLineDash([]);
+        ctx.rotate(-player.angle);
+        const labelX = Math.cos(player.angle) * (BASH_RANGE * 0.65);
+        const labelY = Math.sin(player.angle) * (BASH_RANGE * 0.65);
+        ctx.font = '900 16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(127, 29, 29, 0.9)';
+        ctx.strokeText(`LOCK ON: ${inZoneCount}`, labelX, labelY);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(`LOCK ON: ${inZoneCount}`, labelX, labelY);
+      }
+
+      ctx.restore();
+    }
+
+    function drawEnemies() {
+      for (const e of enemies) {
+        if (e.state === 'BLASTED' && e.blastLife <= 0) continue;
+        // 画面外カリング
+        if (Math.abs(e.x - camera.x) > screenW * 0.65 || Math.abs(e.y - camera.y) > screenH * 0.65) continue;
+
+        ctx.save();
+        ctx.translate(e.x, e.y);
+
+        if (e.state === 'BLASTED') {
+          ctx.rotate(e.spin);
+          ctx.globalAlpha = Math.max(0, Math.min(1, e.blastLife * 2));
+        }
+
+        const bounce = e.state === 'BLASTED' ? 0 : Math.abs(Math.sin(e.bouncePhase)) * (e.state === 'CHASE' ? 5 : 2);
+
+        // 影
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+        ctx.beginPath();
+        ctx.ellipse(0, e.radius * 0.75, e.radius * 0.9, e.radius * 0.42, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 本体（スライム/ゴブリン風）
+        ctx.translate(0, -bounce);
+        ctx.fillStyle = e.color;
+        ctx.strokeStyle = (gameState === 'PLAYING' && e.inBashZone) ? '#fef08a' : e.darkColor;
+        ctx.lineWidth = (gameState === 'PLAYING' && e.inBashZone) ? 3.5 : 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 表情（待機時はのんびり、追跡時は怒り顔）
+        if (e.state === 'CHASE' || e.state === 'BLASTED') {
+          // 怒り目
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(-5, -2, 3.6, 0, Math.PI * 2);
+          ctx.arc(5, -2, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.arc(-4.5, -2, 1.8, 0, Math.PI * 2);
+          ctx.arc(4.5, -2, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 怒り眉
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-9, -7);
+          ctx.lineTo(-2, -4.5);
+          ctx.moveTo(9, -7);
+          ctx.lineTo(2, -4.5);
+          ctx.stroke();
+        } else {
+          // 待機時のゆるい目
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(-4.5, -1, 2.2, 0, Math.PI * 2);
+          ctx.arc(4.5, -1, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 気づき「！」アイコン
+        if (e.aggroIconTimer > 0) {
+          ctx.fillStyle = '#ef4444';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          ctx.font = '900 18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.strokeText('!', 0, -e.radius - 8);
+          ctx.fillText('!', 0, -e.radius - 8);
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function drawPlayer() {
+      ctx.save();
+      ctx.translate(player.x, player.y);
+
+      const bob = player.moving ? Math.abs(Math.sin(player.walkCycle)) * 4 : 0;
+
+      // 影
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+      ctx.beginPath();
+      ctx.ellipse(0, player.radius * 0.85, player.radius * 1.0, player.radius * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.translate(0, -bob);
+
+      // 向きに合わせて剣を描画
+      ctx.save();
+      ctx.rotate(player.angle);
+      // 剣の刃
+      ctx.fillStyle = '#e2e8f0';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(12, 8);
+      ctx.lineTo(36, 4);
+      ctx.lineTo(42, 8);
+      ctx.lineTo(36, 12);
+      ctx.lineTo(12, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 鍔（つば）
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(10, 4, 4, 12);
+      ctx.restore();
+
+      // マント
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(0, 3, player.radius + 2, 0.2, Math.PI - 0.2);
+      ctx.fill();
+
+      // 騎士ボディ
+      ctx.fillStyle = player.hitFlash > 0 ? '#fecaca' : '#3b82f6';
+      ctx.strokeStyle = '#1e3a8a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 兜のバイザー＆黄金の装飾
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(0, -2, player.radius * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 進行方向を見る目
+      const lookX = Math.cos(player.angle) * 4;
+      const lookY = Math.sin(player.angle) * 3;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(lookX - 3.5, lookY - 2, 2.3, 0, Math.PI * 2);
+      ctx.arc(lookX + 3.5, lookY - 2, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawSlashEffects() {
+      for (const s of slashEffects) {
+        const progress = 1 - s.life / s.maxLife; // 0 -> 1
+        const alpha = Math.max(0, 1 - progress);
+
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.angle);
+
+        // 黄金〜深紅の衝撃波アーチ
+        const radius = BASH_RANGE * (0.4 + progress * 0.72);
+        const grad = ctx.createRadialGradient(0, 0, radius * 0.2, 0, 0, radius);
+        grad.addColorStop(0, `rgba(255, 255, 255, 0)`);
+        grad.addColorStop(0.55, `rgba(251, 146, 60, ${alpha * 0.65})`);
+        grad.addColorStop(0.85, `rgba(254, 240, 138, ${alpha * 0.95})`);
+        grad.addColorStop(1, `rgba(220, 38, 38, ${alpha})`);
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, -BASH_HALF_ANGLE * 1.08, BASH_HALF_ANGLE * 1.08);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // 鋭い斬撃弧ライン
+        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+        ctx.lineWidth = 10 * (1 - progress * 0.6);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.92, -BASH_HALF_ANGLE, BASH_HALF_ANGLE);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    function drawParticlesAndTexts() {
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      for (const f of floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+        ctx.font = `900 ${f.size}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = f.stroke;
+        ctx.strokeText(f.text, f.x, f.y);
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.text, f.x, f.y);
+        ctx.restore();
+      }
+    }
+
+    function drawBashComboBanner() {
+      ctx.save();
+      const cx = screenW / 2;
+      const cy = screenH * 0.28;
+
+      ctx.textAlign = 'center';
+      ctx.font = '900 22px sans-serif';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#7f1d1d';
+      ctx.strokeText('BOWLING BASH!!', cx, cy - 42);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('BOWLING BASH!!', cx, cy - 42);
+
+      const numText = `${displayedCombo} HIT!`;
+      ctx.font = '900 54px sans-serif';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#450a0a';
+      ctx.strokeText(numText, cx, cy + 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(numText, cx, cy + 12);
+
+      ctx.restore();
+    }
+
+    function drawMinimap() {
+      const size = Math.min(116, Math.floor(screenW * 0.26));
+      const mx = 14;
+      const my = screenH - size - 16;
+
+      ctx.save();
+      // 背景
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(mx, my, size, size, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // 敵ドット
+      for (const e of enemies) {
+        if (e.state === 'BLASTED') continue;
+        const ex = mx + (e.x / WORLD_WIDTH) * size;
+        const ey = my + (e.y / WORLD_HEIGHT) * size;
+        ctx.fillStyle = e.state === 'CHASE' ? '#f97316' : 'rgba(74, 222, 128, 0.65)';
+        ctx.fillRect(ex - 1.2, ey - 1.2, 2.4, 2.4);
+      }
+
+      // 主人公ドット
+      const px = mx + (player.x / WORLD_WIDTH) * size;
+      const py = my + (player.y / WORLD_HEIGHT) * size;
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(px, py, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawJoystick() {
+      ctx.save();
+      // 外枠
+      ctx.beginPath();
+      ctx.arc(joystick.originX, joystick.originY, joystick.maxDist, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+
+      // スティックノブ
+      const knobX = joystick.originX + joystick.dx * joystick.maxDist;
+      const knobY = joystick.originY + joystick.dy * joystick.maxDist;
+      ctx.beginPath();
+      ctx.arc(knobX, knobY, 22, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.65)';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // ---------------------------------------------------------------------
+    // イベントリスナー（キーボード・タッチ・マウス・UIボタン）
+    // ---------------------------------------------------------------------
+    window.addEventListener('resize', resizeCanvas);
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if ((e.code === 'Space' || e.code === 'Enter') && gameState === 'PLAYING') {
+        e.preventDefault();
+        triggerBowlingBash();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    // ポインター操作（モバイルのタッチ＆PCのマウスドラッグ両対応）
+    canvas.addEventListener('pointerdown', (e) => {
+      if (gameState !== 'PLAYING') return;
+      Sound.init();
+      joystick.active = true;
+      joystick.pointerId = e.pointerId;
+      joystick.pointerType = e.pointerType || 'mouse';
+      joystick.movedDist = 0;
+      joystick.originX = e.clientX;
+      joystick.originY = e.clientY;
+      joystick.currX = e.clientX;
+      joystick.currY = e.clientY;
+      joystick.dx = 0;
+      joystick.dy = 0;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!joystick.active || e.pointerId !== joystick.pointerId) return;
+      const dx = e.clientX - joystick.originX;
+      const dy = e.clientY - joystick.originY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > joystick.movedDist) joystick.movedDist = dist;
+      const clamped = Math.min(dist, joystick.maxDist);
+      if (dist > 0.01) {
+        joystick.dx = (dx / dist) * (clamped / joystick.maxDist);
+        joystick.dy = (dy / dist) * (clamped / joystick.maxDist);
+      } else {
+        joystick.dx = 0;
+        joystick.dy = 0;
+      }
+    });
+
+    function releaseJoystick(e) {
+      if (joystick.active && e.pointerId === joystick.pointerId) {
+        // PCマウスの短いクリック（ドラッグなし）でボーリングバッシュ発動
+        const wasMouseClick = joystick.pointerType === 'mouse' && joystick.movedDist < 8;
+        joystick.active = false;
+        joystick.pointerId = null;
+        joystick.dx = 0;
+        joystick.dy = 0;
+        if (wasMouseClick && gameState === 'PLAYING') {
+          triggerBowlingBash();
+        }
+      }
+    }
+    window.addEventListener('pointerup', releaseJoystick);
+    window.addEventListener('pointercancel', releaseJoystick);
+
+    // ボタンイベント
+    startBtn.addEventListener('click', startGame);
+    retryBtn.addEventListener('click', startGame);
+    muteBtn.addEventListener('click', () => {
+      Sound.init();
+      Sound.toggleMute();
+    });
+
+    bashBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      triggerBowlingBash();
+    });
+
+    shareBtn.addEventListener('click', () => {
+      const rank = resultRank.textContent;
+      let text = '';
+      if (rank === 'FAILED' || lastTotalScore <= 0) {
+        text = `【ボーリングバッシュ】結果：FAILED…敵の大群にやられた！次は一撃で粉砕してやる！ #ボーリングバッシュ`;
+      } else {
+        const remTimeStr = bashTriggerTimeLeft.toFixed(1);
+        text = `【ボーリングバッシュ】ランク：${rank} / スコア：${lastTotalScore.toLocaleString()}点（撃破：${bashKills}体・残り${remTimeStr}秒）！大群をかき集めて一撃粉砕！ #ボーリングバッシュ`;
+      }
+
+      const params = new URLSearchParams({ text });
+      // GitHub Pages等の公開URL（http/https）で開いている場合のみURLを自動付与
+      if (window.location && /^https?:\/\//i.test(window.location.href)) {
+        params.set('url', window.location.href);
+      }
+
+      const url = `https://twitter.com/intent/tweet?${params.toString()}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    });
+
+    // ---------------------------------------------------------------------
+    // メインゲームループ
+    // ---------------------------------------------------------------------
+    let lastTime = 0;
+    function gameLoop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+      lastTime = timestamp;
+
+      update(dt);
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // 初期化してループ開始
+    window.onload = function () {
+      resizeCanvas();
+      initWorld();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
